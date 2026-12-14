@@ -11,10 +11,58 @@ function vlessLink(domain, remark) {
     '&type=ws&host=' + domain + '&path=%2Fws#' + encodeURIComponent(remark);
 }
 
+function clashProxy(name, domain) {
+  return [
+    '  - name: "' + name + '"',
+    '    type: vless',
+    '    server: ' + domain,
+    '    port: 443',
+    '    uuid: ' + UUID,
+    '    udp: false',
+    '    tls: true',
+    '    servername: ' + domain,
+    '    network: ws',
+    '    ws-opts:',
+    '      path: /ws',
+    '      headers:',
+    '        Host: ' + domain
+  ].join('\n');
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok');
+  } else if (req.url === '/clash') {
+    const us = process.env.DOMAIN_US || '';
+    const sg = process.env.DOMAIN_SG || '';
+    const proxies = [];
+    const names = [];
+    if (us) { proxies.push(clashProxy('美国加利福尼亚机房', us)); names.push('      - "美国加利福尼亚机房"'); }
+    if (sg) { proxies.push(clashProxy('新加坡机房', sg)); names.push('      - "新加坡机房"'); }
+    const yaml = [
+      'mixed-port: 7890',
+      'allow-lan: false',
+      'mode: rule',
+      'log-level: info',
+      'ipv6: false',
+      '',
+      'proxies:',
+      proxies.join('\n'),
+      '',
+      'proxy-groups:',
+      '  - name: "节点选择"',
+      '    type: select',
+      '    proxies:',
+      names.join('\n'),
+      '      - DIRECT',
+      '',
+      'rules:',
+      '  - MATCH,节点选择',
+      ''
+    ].join('\n');
+    res.writeHead(200, { 'Content-Type': 'text/yaml; charset=utf-8' });
+    res.end(yaml);
   } else if (req.url === '/sub') {
     const us = process.env.DOMAIN_US || '';
     const sg = process.env.DOMAIN_SG || '';
